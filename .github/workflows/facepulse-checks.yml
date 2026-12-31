@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install test dependencies
-        run: python -m pip install --upgrade pip pytest fastapi SQLAlchemy argon2-cffi email-validator httpx
+        run: python -m pip install --upgrade pip pytest fastapi SQLAlchemy argon2-cffi email-validator httpx numpy faiss-cpu python-multipart
       - name: Compile Python source
         run: python -m compileall -q backend tests
       - name: Run test suite

@@ -33,22 +33,17 @@
 
                 <p class="nav-label">MAIN</p>
 
-                <button class="nav-item active">
+                <button class="nav-item active" data-view="dashboard">
                     <span class="nav-icon">⌂</span>
                     Dashboard
                 </button>
 
-                <a class="nav-item" href="student-registration.html">
-                    <span class="nav-icon">◉</span>
-                    Register Student
-                </a>
-
-                <button class="nav-item">
+                <button class="nav-item" data-view="attendance">
                     <span class="nav-icon">✓</span>
                     Attendance
                 </button>
 
-                <button class="nav-item">
+                <button class="nav-item" data-view="reports">
                     <span class="nav-icon">▣</span>
                     Reports
                 </button>
@@ -115,10 +110,18 @@
                 </div>
 
             </header>
+            <div class="class-bar">
+                <select id="class-select" aria-label="Class"></select>
+                <button id="new-class">+ New class</button>
+                <button id="copy-link">Share class link</button>
+                <button id="remove-student">Remove student</button>
+            </div>
+
 
 
             <!-- STAT CARDS -->
 
+            <div id="view-dashboard">
             <section class="stats-grid">
 
                 <div class="stat-card">
@@ -156,7 +159,7 @@
                         <div class="stat-icon orange">○</div>
                     </div>
 
-                    <strong id="absent-count">60</strong>
+                    <strong id="absent-count">0</strong>
 
                     <p>Not yet marked</p>
 
@@ -397,11 +400,77 @@
                 </div>
 
             </section>
+            </div>
+
+            <section class="activity-card" id="view-attendance" hidden>
+                <h2>Attendance</h2>
+                <div class="class-bar">
+                    <input type="date" id="attendance-date" aria-label="Date">
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>Student</th><th>ID</th><th>Status</th><th>Time</th></tr></thead>
+                        <tbody id="day-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="activity-card" id="view-reports" hidden>
+                <h2>Reports</h2>
+                <p id="report-summary"></p>
+                <div class="class-bar">
+                    <button id="download-csv">Download CSV</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>Student</th><th>ID</th><th>Present</th><th>Sessions</th><th>Attendance</th></tr></thead>
+                        <tbody id="report-rows"></tbody>
+                    </table>
+                </div>
+            </section>
 
         </main>
 
     </div>
 
+
+    <dialog class="modal" id="class-dialog">
+        <form id="class-form">
+            <h3>Create a class</h3>
+            <input id="class-name" placeholder="e.g. CSBS 4A - Deep Learning" maxlength="160" required>
+            <p class="dialog-error" id="class-error"></p>
+            <div class="modal-actions">
+                <button type="button" data-close>Cancel</button>
+                <button type="submit" class="primary">Create</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="modal" id="share-dialog">
+        <h3>Your class is ready</h3>
+        <p>Share this link with students so they can register.</p>
+        <div class="link-row">
+            <input id="share-link" readonly aria-label="Class link">
+            <button type="button" class="primary" id="copy-button">Copy</button>
+        </div>
+        <p id="share-expiry"></p>
+        <p id="copy-status" role="status"></p>
+        <div class="modal-actions">
+            <button type="button" data-close>Done</button>
+        </div>
+    </dialog>
+
+    <dialog class="modal" id="remove-dialog">
+        <form id="remove-form">
+            <h3>Remove a student</h3>
+            <input id="remove-id" placeholder="Student ID" maxlength="80" required>
+            <p class="dialog-error" id="remove-error"></p>
+            <div class="modal-actions">
+                <button type="button" data-close>Cancel</button>
+                <button type="submit" class="primary">Remove</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="dashboard.js"></script>
 

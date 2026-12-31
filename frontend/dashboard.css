@@ -1070,3 +1070,36 @@ td {
     }
 
 }
+.class-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.class-bar select, .class-bar button {
+    padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 10px;
+    background: #fff; color: #171923; font: inherit; cursor: pointer;
+}
+.class-bar select { min-width: 220px; }
+
+.modal {
+    margin: auto; width: min(440px, calc(100vw - 32px)); padding: 24px;
+    border: none; border-radius: 16px; background: #fff; color: #171923;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+}
+.modal::backdrop { background: rgba(15, 23, 42, 0.45); }
+.modal h3 { margin-bottom: 12px; font-size: 20px; }
+.modal p { margin-top: 8px; font-size: 13px; color: #6b7280; }
+.modal input {
+    width: 100%; padding: 12px; font: inherit;
+    border: 1px solid #e5e7eb; border-radius: 10px;
+}
+.modal button {
+    padding: 10px 18px; border: none; border-radius: 999px;
+    background: transparent; color: #4f46e5; font: inherit; font-weight: 600; cursor: pointer;
+}
+.modal button.primary { background: #4f46e5; color: #fff; }
+.modal .dialog-error { color: #dc2626; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.link-row { display: flex; gap: 8px; margin-top: 16px; }
+.link-row input { min-width: 0; background: #f3f4f6; }
+
+[hidden] { display: none !important; }
+.class-bar input { padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 10px; font: inherit; }
+#view-attendance h2, #view-reports h2 { margin-bottom: 16px; }
+#report-summary { margin-bottom: 16px; color: #6b7280; }

@@ -7,6 +7,21 @@ const message = document.getElementById("message");
 
 let cameraStream = null;
 
+const API_URL = location.origin;
+const joinCode = new URLSearchParams(location.search).get("join");
+
+(async function showClass() {
+    const response = joinCode && await fetch(`${API_URL}/join/${encodeURIComponent(joinCode)}`).catch(() => null);
+    if (response && response.ok) {
+        const info = await response.json();
+        document.querySelector(".form-header h2").textContent = `Join ${info.name}`;
+    } else {
+        message.textContent = "Open the class link your teacher shared.";
+        message.className = "message error";
+        document.getElementById("register-button").disabled = true;
+    }
+})();
+
 const FRONTEND_URL =
     "http://127.0.0.1:5500/student-registration.html";
 
@@ -56,6 +71,45 @@ async function requestCamera() {
 
 
 // ========================================
+// CAPTURE PHOTO
+// ========================================
+
+const captureButton = document.getElementById("capture-button");
+const preview = document.getElementById("capture-preview");
+let captured = [];
+
+function clearCapture() {
+    captured = [];
+    preview.hidden = true;
+    captureButton.textContent = "Capture photo";
+}
+
+captureButton.addEventListener("click", async () => {
+    if (!camera.videoWidth) return;
+    captureButton.disabled = true;
+    captureButton.textContent = "Hold still…";
+    const frames = [];
+    for (let i = 0; i < 3; i++) {
+        const canvas = document.createElement("canvas");
+        canvas.width = camera.videoWidth;
+        canvas.height = camera.videoHeight;
+        canvas.getContext("2d").drawImage(camera, 0, 0);
+        frames.push(await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9)));
+        await new Promise(resolve => setTimeout(resolve, 350));
+    }
+    captureButton.disabled = false;
+    if (frames.includes(null)) return clearCapture();
+    captured = frames;
+    URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(frames[0]);
+    preview.hidden = false;
+    captureButton.textContent = "Retake photo";
+    message.textContent = "Photo captured. Complete your registration below.";
+    message.className = "message success";
+});
+
+
+// ========================================
 // ENABLE CAMERA
 // ========================================
 
@@ -85,6 +139,7 @@ cameraButton.addEventListener("click", async function () {
         // Update button
         cameraButton.textContent = "Camera Enabled";
         cameraButton.disabled = true;
+        captureButton.disabled = false;
 
         // Clear previous error
         message.textContent = "";
@@ -134,9 +189,6 @@ registrationForm.addEventListener("submit", async function (event) {
     const section =
         document.getElementById("section").value.trim();
 
-    const replaceFace =
-        document.getElementById("replace-face").checked;
-
 
     // ====================================
     // VALIDATION
@@ -172,48 +224,36 @@ registrationForm.addEventListener("submit", async function (event) {
         return;
     }
 
-    const captureFrame = async () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = camera.videoWidth;
-        canvas.height = camera.videoHeight;
-        canvas.getContext("2d").drawImage(camera, 0, 0, canvas.width, canvas.height);
-        return new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
-    };
-
     const formData = new FormData();
     formData.append("name", name);
+    formData.append("email", document.getElementById("email").value.trim());
+    formData.append("password", document.getElementById("password").value);
+    formData.append("consent", document.getElementById("consent").checked);
     formData.append("student_id", studentId);
     formData.append("department", department);
     formData.append("year", year);
     formData.append("section", section);
-    formData.append("replace_face", replaceFace);
-    message.textContent = "Capturing three face frames…";
-    message.className = "message";
-
-    for (let frame = 1; frame <= 3; frame++) {
-        const blob = await captureFrame();
-        if (!blob) {
-            message.textContent = "Could not capture the camera image.";
-            message.className = "message error";
-            return;
-        }
-        formData.append("face_image", blob, `registration-${frame}.jpg`);
-        if (frame < 3) await new Promise(resolve => setTimeout(resolve, 350));
+    if (!captured.length) {
+        message.textContent = "Capture your photo before completing registration.";
+        message.className = "message error";
+        return;
     }
+    captured.forEach((blob, i) => formData.append("face_image", blob, `registration-${i + 1}.jpg`));
     message.textContent = "Registering face…";
 
     try {
-        const response = await fetch("http://127.0.0.1:8000/students/register", {
+        const response = await fetch(`${API_URL}/join/${encodeURIComponent(joinCode)}`, {
             method: "POST",
             body: formData
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
-            throw new Error(payload.detail || "Registration failed.");
+            throw new Error(typeof payload.detail === "string" ? payload.detail : "Check your details and try again.");
         }
-        message.textContent = `Registered ${payload.student.name} successfully.`;
+        message.textContent = payload.message;
         message.className = "message success";
         registrationForm.reset();
+        clearCapture();
     } catch (error) {
         console.error("Registration error:", error);
         message.textContent = error.message || "Could not connect to FacePulse.";

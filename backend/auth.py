@@ -1,6 +1,7 @@
 """Role-aware authentication routes using opaque server-side sessions."""
 from __future__ import annotations
 
+import hmac
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from backend.platform_database import get_db
 from backend.platform_models import User, UserSession
-from backend.security import hash_session_token, new_session_token, verify_password
+from backend.security import hash_password, hash_session_token, new_session_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 SESSION_COOKIE = "facepulse_session"
@@ -82,6 +83,32 @@ def require_roles(*roles: str):
             raise HTTPException(status_code=403, detail="You do not have permission to perform this action.")
         return user
     return role_dependency
+
+
+class SignupRequest(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=1, max_length=160)
+    password: str = Field(min_length=12, max_length=256)
+    signup_code: str = Field(default="", max_length=256)
+
+
+@router.post("/signup", response_model=UserResponse, status_code=201)
+def signup(payload: SignupRequest, db: Session = Depends(get_db)):
+    """Teacher signup: open for the first teacher, then needs FACEPULSE_SIGNUP_CODE."""
+    code = os.getenv("FACEPULSE_SIGNUP_CODE")
+    if code:
+        if not hmac.compare_digest(payload.signup_code.encode(), code.encode()):
+            raise HTTPException(status_code=403, detail="Wrong signup code.")
+    elif db.scalar(select(User.id).where(User.role == "teacher").limit(1)) is not None:
+        raise HTTPException(status_code=403, detail="A teacher account already exists. Log in instead.")
+    email = str(payload.email).strip().lower()
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    user = User(email=email, full_name=payload.full_name.strip(), role="teacher",
+                password_hash=hash_password(payload.password), is_active=True)
+    db.add(user)
+    db.commit()
+    return _public_user(user)
 
 
 @router.post("/login", response_model=UserResponse)

@@ -104,6 +104,16 @@
                         </div>
 
 
+                        <div class="input-group full-width">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" autocomplete="email" required>
+                        </div>
+
+                        <div class="input-group full-width">
+                            <label for="password">Password (12+ characters)</label>
+                            <input type="password" id="password" minlength="12" required>
+                        </div>
+
                         <div class="input-group">
 
                             <label for="student-id">
@@ -201,12 +211,6 @@
 
                     </div>
 
-                    <label class="replace-face-option">
-                        <input type="checkbox" id="replace-face">
-                        <span>Update the saved face for this existing Student ID</span>
-                    </label>
-
-
                     <!-- CAMERA -->
 
                     <div class="camera-section">
@@ -285,8 +289,21 @@
                             Enable Camera
                         </button>
 
+                        <button type="button" class="camera-button" id="capture-button" disabled>
+                            Capture photo
+                        </button>
+
+                        <img id="capture-preview" alt="Your captured photo" hidden
+                             style="width:100%;margin-top:14px;border-radius:12px">
+
+
                     </div>
 
+
+                    <label class="replace-face-option">
+                        <input type="checkbox" id="consent" required>
+                        <span>I consent to my face data being stored and used for attendance.</span>
+                    </label>
 
                     <!-- SUBMIT -->
 

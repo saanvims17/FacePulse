@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FacePulse — Teacher Login</title>
+    <link rel="stylesheet" href="registration.css">
+</head>
+<body>
+    <main class="form-section" style="min-height:100vh">
+        <div class="form-container">
+            <div class="form-header">
+                <p class="form-label">FACEPULSE</p>
+                <h2>Teacher login</h2>
+            </div>
+            <form id="auth-form">
+                <div class="form-grid">
+                    <div class="input-group full-width signup-only" hidden>
+                        <label for="full_name">Full name</label>
+                        <input id="full_name" autocomplete="name">
+                    </div>
+                    <div class="input-group full-width">
+                        <label for="email">Email</label>
+                        <input id="email" type="email" autocomplete="username" required>
+                    </div>
+                    <div class="input-group full-width">
+                        <label for="password">Password</label>
+                        <input id="password" type="password" autocomplete="current-password" required>
+                    </div>
+                    <div class="input-group full-width signup-only" hidden>
+                        <label for="signup_code">Signup code (not needed for the first account)</label>
+                        <input id="signup_code">
+                    </div>
+                </div>
+                <button type="submit" class="register-button" id="submit-button">Log in</button>
+                <button type="button" class="camera-button" id="toggle">Create a teacher account</button>
+                <p class="message error" id="message"></p>
+            </form>
+        </div>
+    </main>
+    <script>
+        const value = id => document.getElementById(id).value;
+        const send = (path, body) => fetch(path, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+        let signingUp = false;
+
+        document.getElementById("toggle").addEventListener("click", event => {
+            signingUp = !signingUp;
+            document.querySelectorAll(".signup-only").forEach(item => item.hidden = !signingUp);
+            document.getElementById("full_name").required = signingUp;
+            const password = document.getElementById("password");
+            password.minLength = signingUp ? 12 : 0;
+            password.placeholder = signingUp ? "At least 12 characters" : "";
+            document.querySelector(".form-header h2").textContent = signingUp ? "Create teacher account" : "Teacher login";
+            document.getElementById("submit-button").textContent = signingUp ? "Create account" : "Log in";
+            event.target.textContent = signingUp ? "I already have an account" : "Create a teacher account";
+            document.getElementById("message").textContent = "";
+        });
+
+        document.getElementById("auth-form").addEventListener("submit", async event => {
+            event.preventDefault();
+            const message = document.getElementById("message");
+            const credentials = { email: value("email"), password: value("password") };
+            if (signingUp) {
+                const created = await send("/auth/signup", {
+                    ...credentials, full_name: value("full_name"), signup_code: value("signup_code")
+                });
+                if (!created.ok) {
+                    const error = await created.json().catch(() => ({}));
+                    message.textContent = typeof error.detail === "string" ? error.detail : "Check your details.";
+                    return;
+                }
+            }
+            const response = await send("/auth/login", credentials);
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) message.textContent = "Invalid email or password.";
+            else if (data.role !== "teacher") message.textContent = "Use a teacher account.";
+            else location.replace("teacher-dashboard.html");
+        });
+    </script>
+</body>
+</html>

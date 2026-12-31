@@ -86,8 +86,20 @@ const recognizedStudents =
 // FASTAPI URL
 // ============================================================
 
-const API_URL =
-    "http://127.0.0.1:8000";
+const API_URL = location.origin;
+
+let classId = null;
+
+async function api(path, options = {}) {
+    const response = await fetch(`${API_URL}${path}`, options);
+    if (response.status === 401 || response.status === 403) location.replace("login.html");
+    return response;
+}
+
+// Students type their own names, so escape before using innerHTML.
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
 
 const FRONTEND_URL =
     "http://127.0.0.1:5500/teacher-dashboard.html";
@@ -145,31 +157,114 @@ function updateDateTime() {
 updateDateTime();
 
 async function loadDashboard() {
+    const classSelect = document.getElementById("class-select");
     try {
-        const [summaryResponse, attendanceResponse, healthResponse] = await Promise.all([
-            fetch(`${API_URL}/dashboard/summary`),
-            fetch(`${API_URL}/attendance/today`),
-            fetch(`${API_URL}/health`)
-        ]);
-        if (!summaryResponse.ok || !attendanceResponse.ok || !healthResponse.ok) return;
-        const summary = await summaryResponse.json();
-        const attendance = await attendanceResponse.json();
-        const health = await healthResponse.json();
-        recognitionThreshold = health.recognition_threshold ?? recognitionThreshold;
-        totalStudents = summary.total_students;
-        presentStudents = summary.present_today;
+        const classes = await (await api("/classrooms")).json();
+        classes.forEach(item => classSelect.add(new Option(item.name, item.id)));
+        const saved = localStorage.getItem("facepulseClass");
+        const current = classes.find(item => String(item.id) === saved) || classes[0];
+        startButton.disabled = !current;
+        if (!current) return;
+        classId = current.id;
+        classSelect.value = classId;
+
+        const data = await (await api(`/classrooms/${classId}/dashboard`)).json();
+        totalStudents = data.total_students;
+        presentStudents = data.present_today;
         updateAttendanceStats();
         if (attendanceList) attendanceList.innerHTML = "";
         if (recentAttendance) recentAttendance.innerHTML = "";
-        attendance.attendance.slice().reverse().forEach(record => addAttendance({
-            name: record.name,
-            id: record.student_id,
-            time: record.time
+        data.attendance.slice().reverse().forEach(record => addAttendance({
+            name: record.name, id: record.student_id, time: record.time
         }, false));
+        if (sessionStorage.getItem("facepulseShare")) {
+            sessionStorage.removeItem("facepulseShare");
+            showLink();
+        }
     } catch (error) {
         console.warn("Could not load dashboard data:", error);
     }
 }
+
+document.getElementById("class-select").addEventListener("change", event => {
+    localStorage.setItem("facepulseClass", event.target.value);
+    location.reload();
+});
+
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll("dialog [data-close]").forEach(button =>
+    button.addEventListener("click", () => button.closest("dialog").close()));
+
+async function showLink() {
+    if (!classId) return openDialog("class-dialog");
+    const response = await api(`/classrooms/${classId}/join-link`, { method: "POST" });
+    $("copy-status").textContent = "";
+    if (response.ok) {
+        const { token, expires_in_days } = await response.json();
+        $("share-link").value = new URL(`student-registration.html?join=${token}`, location.href).href;
+        $("share-expiry").textContent = `This link works for ${expires_in_days} more day(s).`;
+    } else {
+        $("share-link").value = "";
+        $("share-expiry").textContent = "Could not create the link. Try again.";
+    }
+    openDialog("share-dialog");
+}
+
+function openDialog(id) {
+    const dialog = $(id);
+    dialog.querySelector("form")?.reset();
+    dialog.querySelectorAll(".dialog-error").forEach(item => item.textContent = "");
+    dialog.showModal();
+}
+
+$("new-class").addEventListener("click", () => openDialog("class-dialog"));
+$("copy-link").addEventListener("click", showLink);
+$("remove-student").addEventListener("click", () => openDialog("remove-dialog"));
+
+$("copy-button").addEventListener("click", async () => {
+    try {
+        await navigator.clipboard.writeText($("share-link").value);
+        $("copy-status").textContent = "Link copied";
+    } catch {
+        $("share-link").select();
+        $("copy-status").textContent = "Press Cmd/Ctrl+C to copy";
+    }
+});
+
+$("class-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const name = $("class-name").value.trim();
+    if (!name) return;
+    const response = await api("/classrooms", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+    });
+    if (!response.ok) {
+        $("class-error").textContent = "Could not create the class.";
+        return;
+    }
+    localStorage.setItem("facepulseClass", (await response.json()).id);
+    sessionStorage.setItem("facepulseShare", "1");
+    location.reload();
+});
+
+$("remove-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const studentId = $("remove-id").value.trim();
+    if (!classId || !studentId) return;
+    const response = await api(`/classrooms/${classId}/students/${encodeURIComponent(studentId)}`, { method: "DELETE" });
+    if (!response.ok) {
+        $("remove-error").textContent = "Student is not in this class.";
+        return;
+    }
+    location.reload();
+});
+
+document.querySelector(".logout-button").addEventListener("click", async () => {
+    await api("/auth/logout", { method: "POST" }).catch(() => {});
+    location.replace("login.html");
+});
 
 loadDashboard();
 
@@ -501,8 +596,8 @@ async function recognizeFace() {
         // --------------------------------
 
         const response =
-            await fetch(
-                `${API_URL}/attendance/recognize`,
+            await api(
+                `/classrooms/${classId}/attendance/recognize`,
                 {
                     method: "POST",
                     body: formData
@@ -585,8 +680,8 @@ async function recognizeFace() {
 
 
             cameraMessage.textContent = result.attendance_marked
-                ? `✓ Recognised: ${student.name} — Present (${similarity.toFixed(2)})`
-                : `✓ Recognised: ${student.name} — already marked today`;
+                ? `✓ Recognised: ${escapeHtml(student.name)} — Present (${similarity.toFixed(2)})`
+                : `✓ Recognised: ${escapeHtml(student.name)} — already marked today`;
 
 
             // --------------------------------
@@ -644,7 +739,7 @@ async function recognizeFace() {
             // --------------------------------
 
             console.log(
-                `Recognized: ${student.name}`
+                `Recognized: ${escapeHtml(student.name)}`
             );
 
 
@@ -678,7 +773,7 @@ async function recognizeFace() {
 
 
             cameraMessage.textContent =
-                `Unknown: similarity ${similarity.toFixed(2)} is below the ${recognitionThreshold.toFixed(2)} threshold. Register this student first, or improve lighting and face position.`;
+                `Unknown: similarity ${similarity.toFixed(2)} is below the ${(result.threshold ?? recognitionThreshold).toFixed(2)} threshold. Ask the student to register with the class link, or improve lighting and face position.`;
 
             nextButton.disabled = false;
 
@@ -889,17 +984,17 @@ function addAttendance(student, increment = true) {
         <div class="student-info">
 
             <div class="student-avatar">
-                ${initials}
+                ${escapeHtml(initials)}
             </div>
 
             <div>
 
                 <strong>
-                    ${student.name}
+                    ${escapeHtml(student.name)}
                 </strong>
 
                 <span>
-                    ${student.id}
+                    ${escapeHtml(student.id)}
                 </span>
 
             </div>
@@ -907,7 +1002,7 @@ function addAttendance(student, increment = true) {
         </div>
 
         <span class="attendance-time">
-            ${student.time}
+            ${escapeHtml(student.time)}
         </span>
 
     `;
@@ -936,16 +1031,16 @@ function addAttendance(student, increment = true) {
 
         <td>
             <strong>
-                ${student.name}
+                ${escapeHtml(student.name)}
             </strong>
         </td>
 
         <td>
-            ${student.id}
+            ${escapeHtml(student.id)}
         </td>
 
         <td>
-            ${student.time}
+            ${escapeHtml(student.time)}
         </td>
 
         <td>
@@ -1093,3 +1188,62 @@ window.addEventListener(
 
     }
 );
+
+
+// ============================================================
+// ATTENDANCE AND REPORTS VIEWS
+// ============================================================
+
+const dateInput = document.getElementById("attendance-date");
+dateInput.value = new Date().toLocaleDateString("en-CA");
+let reportRows = [];
+
+function fillTable(id, rows, empty, columns) {
+    document.getElementById(id).innerHTML = rows.length
+        ? rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${columns}">${empty}</td></tr>`;
+}
+
+async function loadDay() {
+    if (!classId) return fillTable("day-rows", [], "Create a class first.", 4);
+    const response = await api(`/classrooms/${classId}/attendance?on=${dateInput.value}`);
+    if (!response.ok) return fillTable("day-rows", [], "Could not load attendance.", 4);
+    const rows = (await response.json()).map(s => [s.name, s.student_id, s.status, s.time || "-"]);
+    fillTable("day-rows", rows, "No students have registered yet.", 4);
+}
+
+async function loadReport() {
+    reportRows = [];
+    if (!classId) return fillTable("report-rows", [], "Create a class first.", 5);
+    const response = await api(`/classrooms/${classId}/report`);
+    if (!response.ok) return fillTable("report-rows", [], "Could not load the report.", 5);
+    const data = await response.json();
+    reportRows = data.students.map(s => [s.name, s.student_id, s.present, s.sessions,
+                                         s.percentage === null ? "-" : `${s.percentage}%`]);
+    document.getElementById("report-summary").textContent = `${data.total_sessions} session(s) recorded`;
+    fillTable("report-rows", reportRows, "No students have registered yet.", 5);
+}
+
+document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
+    const view = button.dataset.view;
+    if (view !== "dashboard" && attendanceStarted) stopAttendance();
+    document.querySelectorAll(".nav-item[data-view]").forEach(item => item.classList.toggle("active", item === button));
+    ["dashboard", "attendance", "reports"].forEach(name =>
+        document.getElementById(`view-${name}`).hidden = name !== view);
+    if (view === "attendance") loadDay();
+    if (view === "reports") loadReport();
+}));
+
+dateInput.addEventListener("change", loadDay);
+
+document.getElementById("download-csv").addEventListener("click", () => {
+    // Quote cells and neutralise spreadsheet formulas in student-typed text.
+    const cell = value => `"${String(value).replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`;
+    const lines = [["Student", "ID", "Present", "Sessions", "Attendance"], ...reportRows]
+        .map(row => row.map(cell).join(","));
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    link.download = "attendance-report.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+});

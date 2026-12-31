@@ -573,6 +573,18 @@ The session cookie contains a cryptographically random opaque token. Only its
 SHA-256 digest is stored in PostgreSQL. Passwords are never stored in plaintext.
 Use HTTPS in deployment and keep `COOKIE_SECURE=true`.
 
-If `DATABASE_URL` is absent, the existing local recognition prototype can
-still start, but authentication endpoints return HTTP 503 until PostgreSQL is
-configured. Do not deploy the application with the platform database unset.
+## Classroom workflow
+
+1. `pip install -r requirements.txt`
+2. `export DATABASE_URL=sqlite:///facepulse.db COOKIE_SECURE=false` (local demo; use PostgreSQL and secure cookies in deployment)
+3. `python -m uvicorn backend.main:app` and open `http://localhost:8000/app/login.html`
+4. Click **Create a teacher account**. The first one is open; set `FACEPULSE_SIGNUP_CODE` to allow more.
+5. Create a class, click **Copy student link**, and share it (valid 7 days).
+6. Students open the link, create an account, consent and register their face.
+7. Click **Start Attendance** and recognise one student at a time.
+
+Phones need HTTPS: run `cloudflared tunnel --url http://localhost:8000`, set `COOKIE_SECURE=true`,
+and log in on the tunnel URL before copying the link.
+
+This replaces the earlier setup steps: the unauthenticated `/students/register` and `/attendance/*`
+endpoints are gone, and face embeddings are stored in the platform database.
