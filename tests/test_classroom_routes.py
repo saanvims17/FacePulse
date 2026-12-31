@@ -27,21 +27,21 @@ def client_and_users() -> Generator[tuple[TestClient, dict[str, User]], None, No
 
     with TestingSession() as db:
         admin = User(
-            email="admin@example.test",
+            email="admin@example.com",
             full_name="Platform Admin",
             password_hash=hash_password("Admin-Password-123!"),
             role="admin",
             is_active=True,
         )
         teacher = User(
-            email="teacher@example.test",
+            email="teacher@example.com",
             full_name="Teacher One",
             password_hash=hash_password("Teacher-Password-123!"),
             role="teacher",
             is_active=True,
         )
         other_teacher = User(
-            email="other@example.test",
+            email="other@example.com",
             full_name="Teacher Two",
             password_hash=hash_password("Other-Password-123!"),
             role="teacher",
@@ -83,21 +83,21 @@ def test_admin_can_create_teacher_and_password_is_not_returned(client_and_users)
     response = client.post(
         "/admin/teachers",
         json={
-            "email": "new.teacher@example.test",
+            "email": "new.teacher@example.com",
             "full_name": "New Teacher",
             "temporary_password": "Temporary-Password-123!",
         },
     )
-    assert response.status_code == 201
+    assert response.status_code == 201, response.json()
     assert response.json()["role"] == "teacher"
-    assert response.json()["email"] == "new.teacher@example.test"
+    assert response.json()["email"] == "new.teacher@example.com"
     assert "password" not in response.text
     assert "password_hash" not in response.text
 
     duplicate = client.post(
         "/admin/teachers",
         json={
-            "email": "new.teacher@example.test",
+            "email": "new.teacher@example.com",
             "full_name": "Duplicate",
             "temporary_password": "Temporary-Password-123!",
         },
@@ -132,7 +132,7 @@ def test_non_admin_cannot_create_teacher(client_and_users):
     response = client.post(
         "/admin/teachers",
         json={
-            "email": "blocked@example.test",
+            "email": "blocked@example.com",
             "full_name": "Blocked",
             "temporary_password": "Temporary-Password-123!",
         },
