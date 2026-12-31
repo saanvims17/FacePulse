@@ -6,13 +6,13 @@ biometric consent, and classroom attendance.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
-    String, Text, UniqueConstraint,
+    String, UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.platform_database import Base
 
@@ -165,7 +165,7 @@ class ClassroomAttendance(Base):
     marked_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    attendance_date: Mapped[object] = mapped_column(Date, nullable=False)
+    attendance_date: Mapped[date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="present")
     recognition_similarity: Mapped[float | None] = mapped_column(nullable=True)
     marked_at: Mapped[datetime] = mapped_column(
