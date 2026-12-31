@@ -50,9 +50,9 @@ def test_teacher_link_to_attendance_workflow(monkeypatch):
     assert link(first) == a
     assert student.post(f"/classrooms/{first}/join-link").status_code == 401
 
-    def join(token, face, email="s@example.com", sid="s1", password="Student-Password-1", consent="true"):
+    def join(token, face, email="s@example.com", sid="s1", consent="true"):
         return student.post(f"/join/{token}", files=[("face_image", ("f", str(face).encode()))], data=dict(
-            name="S", email=email, password=password, student_id=sid, department="CSBS",
+            name="S", email=email, student_id=sid, department="CSBS",
             year=4, section="A", consent=consent))
 
     def mark(cid, face):
@@ -65,7 +65,8 @@ def test_teacher_link_to_attendance_workflow(monkeypatch):
     assert join(a, 5).status_code == 409
     assert join(a, 5, email="x@example.com", sid="s2").status_code == 409  # same face
     assert mark(second, 5)["status"] == "Unknown"
-    assert join(b, 5, password="Wrong-Password-12").status_code == 401
+    assert join(b, 5, sid="s9").status_code == 409  # email belongs to another ID
+    assert join(b, 5, email="t@example.com").status_code == 409  # teacher email
     assert join(b, 9).status_code == 403
     assert join(b, 5).status_code == 201
     assert mark(first, 5)["attendance_marked"] is True

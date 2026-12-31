@@ -227,7 +227,6 @@ registrationForm.addEventListener("submit", async function (event) {
     const formData = new FormData();
     formData.append("name", name);
     formData.append("email", document.getElementById("email").value.trim());
-    formData.append("password", document.getElementById("password").value);
     formData.append("consent", document.getElementById("consent").checked);
     formData.append("student_id", studentId);
     formData.append("department", department);

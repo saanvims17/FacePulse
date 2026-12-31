@@ -580,7 +580,7 @@ Use HTTPS in deployment and keep `COOKIE_SECURE=true`.
 3. `python -m uvicorn backend.main:app` and open `http://localhost:8000/app/login.html`
 4. Click **Create a teacher account**. The first one is open; set `FACEPULSE_SIGNUP_CODE` to allow more.
 5. Create a class, click **Copy student link**, and share it (valid 7 days).
-6. Students open the link, create an account, consent and register their face.
+6. Students open the link, enter their details, consent and register their face.
 7. Click **Start Attendance** and recognise one student at a time.
 
 Phones need HTTPS: run `cloudflared tunnel --url http://localhost:8000`, set `COOKIE_SECURE=true`,

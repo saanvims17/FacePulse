@@ -18,7 +18,7 @@ from backend.classroom_models import (
 )
 from backend.platform_database import get_db
 from backend.platform_models import User
-from backend.security import hash_password, verify_password
+from backend.security import hash_password
 
 router = APIRouter(tags=["enrolment and attendance"])
 LINK_DAYS = 7
@@ -92,7 +92,6 @@ async def join_class(
     token: str,
     name: str = Form(..., min_length=1, max_length=160),
     email: str = Form(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=320),
-    password: str = Form(..., min_length=12, max_length=256),
     student_id: str = Form(..., min_length=1, max_length=80),
     department: str = Form(..., max_length=120),
     year: int = Form(..., ge=1, le=6),
@@ -113,8 +112,8 @@ async def join_class(
     user = db.scalar(select(User).where(User.email == email))
     profile = db.scalar(select(StudentProfile).where(StudentProfile.student_id == student_id))
     if user:
-        if user.role != "student" or not user.is_active or not verify_password(user.password_hash, password):
-            raise HTTPException(401, "That email already has an account. Enter its password.")
+        if user.role != "student" or not user.is_active:
+            raise HTTPException(409, "This email cannot be used. Ask your teacher.")
         own = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
         if own is None or own.student_id != student_id:
             raise HTTPException(409, "Student ID does not match this account.")
@@ -144,7 +143,8 @@ async def join_class(
     try:
         if user is None:
             user = User(email=email, full_name=name.strip(), role="student",
-                        password_hash=hash_password(password), is_active=True)
+                        # Students never log in: store a random, unknown password.
+                        password_hash=hash_password(secrets.token_urlsafe(32)), is_active=True)
             db.add(user)
             db.flush()
             db.add(StudentProfile(user_id=user.id, student_id=student_id, department=department,
