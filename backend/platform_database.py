@@ -3,7 +3,7 @@
 The existing SQLite/FAISS recognition store remains untouched during the
 migration. Set DATABASE_URL to enable teacher authentication and new
 classroom-management data. Production deployments should run migrations before
-starting the application; create_all is retained for the first-run MVP schema.
+starting the application. This first-stage foundation uses create_all for MVP bootstrapping; add and validate Alembic migrations before production.
 """
 from __future__ import annotations
 
