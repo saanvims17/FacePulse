@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from ultralytics import YOLO
 
 from backend.auth import router as auth_router
+from backend.classroom_routes import router as classroom_router
 from backend.platform_database import (
     initialize_platform_database,
     platform_database_configured,
@@ -60,6 +61,7 @@ app = FastAPI(
 )
 
 app.include_router(auth_router)
+app.include_router(classroom_router)
 
 origins = os.getenv("CORS_ORIGINS", "http://127.0.0.1:5500,http://localhost:5500").split(",")
 app.add_middleware(
