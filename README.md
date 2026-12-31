@@ -520,3 +520,59 @@ Face Bounding Box
 Detect → Embed → Match → Verify → Record
 
 A modular AI-powered attendance system built around modern face detection, facial embeddings, vector similarity search, and web-based application development.
+
+
+## Platform Authentication (new)
+
+The classroom platform introduces PostgreSQL-backed teacher/admin accounts and
+server-side sessions. The original SQLite/FAISS recognition store is retained
+temporarily while classroom-scoped enrollment and attendance are implemented
+in later stages.
+
+### Configure PostgreSQL
+
+Set `DATABASE_URL` to a PostgreSQL connection string before starting the API.
+The application accepts `postgresql://` and the legacy `postgres://` scheme;
+both are normalized to the Psycopg 3 SQLAlchemy driver.
+
+Example:
+
+```bash
+export DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/facepulse"
+export COOKIE_SECURE=true
+export SESSION_TTL_HOURS=12
+```
+
+Install dependencies and start the API:
+
+```bash
+pip install -r requirements.txt
+python -m uvicorn backend.main:app --reload
+```
+
+### Create the first admin and teacher accounts
+
+There is intentionally no public teacher sign-up endpoint. Provision accounts
+from a trusted terminal after configuring PostgreSQL. Passwords are prompted
+interactively and hashed with Argon2id.
+
+```bash
+python -m backend.manage_users --role admin --email admin@example.com --name "FacePulse Admin"
+python -m backend.manage_users --role teacher --email teacher@example.com --name "Class Teacher"
+```
+
+### Authentication endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/auth/login` | Verify credentials and issue an HttpOnly session cookie |
+| POST | `/auth/logout` | Revoke the server-side session and clear the cookie |
+| GET | `/auth/me` | Return the current authenticated user's profile |
+
+The session cookie contains a cryptographically random opaque token. Only its
+SHA-256 digest is stored in PostgreSQL. Passwords are never stored in plaintext.
+Use HTTPS in deployment and keep `COOKIE_SECURE=true`.
+
+If `DATABASE_URL` is absent, the existing local recognition prototype can
+still start, but authentication endpoints return HTTP 503 until PostgreSQL is
+configured. Do not deploy the application with the platform database unset.
