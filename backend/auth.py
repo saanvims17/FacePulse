@@ -1,4 +1,4 @@
-"""Teacher/admin authentication routes using opaque server-side sessions."""
+"""Role-aware authentication routes using opaque server-side sessions."""
 from __future__ import annotations
 
 import os
@@ -27,7 +27,7 @@ class UserResponse(BaseModel):
     id: int
     email: EmailStr
     full_name: str
-    role: Literal["admin", "teacher"]
+    role: Literal["admin", "teacher", "student"]
 
 
 def _session_ttl_hours() -> int:
