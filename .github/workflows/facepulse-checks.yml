@@ -1,0 +1,26 @@
+name: FacePulse checks
+
+on:
+  push:
+    branches:
+      - feature/classroom-auth-registration
+  pull_request:
+    branches:
+      - main
+      - feature/classroom-auth-registration
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip pytest argon2-cffi
+      - name: Compile Python source
+        run: python -m compileall -q backend tests
+      - name: Run security tests
+        run: python -m pytest -q tests/test_security.py
