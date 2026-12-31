@@ -27,7 +27,6 @@ from backend.face_database import (
     mark_attendance, clear_facepulse_data,
 )
 from backend.face_embedding import FaceEmbeddingModel
-from backend.notifications import notify_attendance_marked
 from backend.vector_database import FaceVectorDatabase
 
 logger = logging.getLogger(__name__)
@@ -129,19 +128,11 @@ def _recognize_face(face: dict) -> dict:
         }
 
     marked = mark_attendance(student["id"], similarity)
-    notification = None
-    if marked:
-        try:
-            notification = notify_attendance_marked(student, similarity)
-        except Exception:
-            logger.exception("Attendance was saved but notification delivery failed")
-            notification = "failed"
-
     return {
         "status": "Present",
         "message": "Attendance marked successfully." if marked else "Attendance already marked today.",
         "student": student, "similarity": similarity, "attendance_marked": marked,
-        "notification": notification, **metadata,
+        **metadata,
     }
 
 
