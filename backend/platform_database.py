@@ -49,7 +49,7 @@ def initialize_platform_database() -> None:
         return
 
     # Import models so their tables are registered on Base.metadata.
-    from backend import platform_models  # noqa: F401
+    from backend import platform_models, classroom_models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 
