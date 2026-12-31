@@ -16,6 +16,11 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from ultralytics import YOLO
 
+from backend.auth import router as auth_router
+from backend.platform_database import (
+    initialize_platform_database,
+    platform_database_configured,
+)
 from backend.face_database import (
     add_student, get_student, get_student_by_id, get_today_attendance,
     get_today_attendance_count, get_total_student_count, initialize_database,
@@ -34,6 +39,10 @@ YOLO_CONFIDENCE = float(os.getenv("YOLO_CONFIDENCE", "0.50"))
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Platform authentication is enabled only when a PostgreSQL DATABASE_URL
+    # is configured. The legacy local recognition database remains available
+    # during the staged migration.
+    initialize_platform_database()
     initialize_database()
     if not MODEL_PATH.exists():
         raise RuntimeError(f"FacePulse YOLO model is missing: {MODEL_PATH}")
@@ -46,10 +55,12 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="FacePulse API",
-    description="AI-powered real-time attendance system",
-    version="1.1.0",
+    description="AI-powered classroom attendance system",
+    version="1.2.0",
     lifespan=lifespan,
 )
+
+app.include_router(auth_router)
 
 origins = os.getenv("CORS_ORIGINS", "http://127.0.0.1:5500,http://localhost:5500").split(",")
 app.add_middleware(
@@ -145,6 +156,7 @@ def health():
         "status": "healthy", "model": MODEL_PATH.name,
         "embeddings": app.state.vector_db.count(),
         "recognition_threshold": RECOGNITION_THRESHOLD,
+        "platform_database_configured": platform_database_configured(),
     }
 
 
@@ -179,8 +191,6 @@ async def register_student(
         embeddings.append(embedding)
         detection_confidences.append(faces[0]["detection_confidence"])
 
-    # Averaging several normalised views makes enrollment less sensitive to a
-    # single blink, crop, or head pose. Normalize once more for IndexFlatIP.
     embedding = np.mean(embeddings, axis=0).astype(np.float32)
     embedding /= np.linalg.norm(embedding)
 
@@ -213,8 +223,6 @@ async def recognize_attendance(face_image: UploadFile = File(...)):
     if not faces:
         return {"status": "Unknown", "message": "No face detected by YOLO.", "results": []}
 
-    # The classroom flow intentionally processes one student at a time.  Do
-    # not mark a partial/ambiguous frame when another person is also visible.
     if len(faces) != 1:
         return {
             "status": "MultipleFaces",
@@ -224,7 +232,6 @@ async def recognize_attendance(face_image: UploadFile = File(...)):
         }
 
     results = [_recognize_face(face) for face in faces]
-    # Backwards-compatible fields for the dashboard's single-face flow.
     primary = results[0]
     return {**primary, "faces_detected": len(results), "results": results}
 
