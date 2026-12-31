@@ -1,4 +1,4 @@
-"""Platform models for teacher authentication and authorization."""
+"""Platform models for admin, teacher, and student authentication."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -16,7 +16,7 @@ def utc_now() -> datetime:
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('admin', 'teacher')", name="ck_users_role"),
+        CheckConstraint("role IN ('admin', 'teacher', 'student')", name="ck_users_role"),
         Index("ix_users_role_active", "role", "is_active"),
     )
 
